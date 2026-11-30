@@ -37,7 +37,9 @@ def candidates(item: dict[str, Any]) -> list[str]:
     if no_disc != stem:
         out.append(no_disc)
         out.append(f"{no_disc} (Disc 1)")
-    # title + region only, dropping the other tags
+    # title + region only, dropping the other tags. The file's own region first, then the regions
+    # a cover is usually filed under, so an EU/JP-tagged backup still finds the USA/World art when
+    # that is the only one uploaded (libretro keeps one cover per game, often USA-only).
     region = item.get("region") or ""
     title = item.get("title") or ""
     if title:
@@ -46,8 +48,12 @@ def candidates(item: dict[str, Any]) -> list[str]:
         m = re.match(r"^(The|A|An) (.+?)( - .*)?$", t)
         if m:
             t = f"{m.group(2)}, {m.group(1)}{m.group(3) or ''}"
-        if region:
-            out.append(f"{t} ({region})")
+        regions: list[str] = []
+        for r in (region, "USA", "World", "Europe", "Japan"):
+            if r and r not in regions:
+                regions.append(r)
+        for r in regions:
+            out.append(f"{t} ({r})")
         out.append(t)
     seen, uniq = set(), []
     for n in out:

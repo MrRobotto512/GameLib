@@ -111,3 +111,23 @@ def test_placeholder_covers_are_rejected(tmp_path: Path, monkeypatch):
     item = {"id": "s", "system": "switch", "title": "Mini Metro", "rel": "m.nsp", "meta": {}}
     assert cache.get(item).read_bytes() == blue              # the placeholder fell through to the icon
     assert cache.providers[0]({"id": "n", "system": "nes", "title": "x", "rel": "x", "meta": {}}, "box") is None
+
+
+def test_candidates_region_fallback():
+    """An EU/JP-tagged backup also offers the USA/World name, since libretro keeps one cover per
+    game (often USA-only)."""
+    from gameshop.art import candidates
+    eu = {"id": "m", "system": "psp", "title": "Mega Man - Maverick Hunter X", "region": "Europe",
+          "rel": "Mega Man - Maverick Hunter X (EU).iso", "meta": {"stem": "Mega Man - Maverick Hunter X (EU)"}}
+    names = candidates(eu)
+    # the file's own region comes first, then the common fallbacks, with (USA) among them
+    assert "Mega Man - Maverick Hunter X (Europe)" in names
+    assert "Mega Man - Maverick Hunter X (USA)" in names
+    assert names.index("Mega Man - Maverick Hunter X (Europe)") < names.index("Mega Man - Maverick Hunter X (USA)")
+    # no region on the file: still try the common regions, USA first
+    bare = {"id": "b", "system": "psp", "title": "Some Game", "region": "", "rel": "Some Game.iso", "meta": {"stem": "Some Game"}}
+    bn = candidates(bare)
+    assert bn.index("Some Game (USA)") < bn.index("Some Game (Europe)") < bn.index("Some Game (Japan)")
+    # ", The" rewrite still applies to every region variant
+    the = {"id": "t", "system": "psp", "title": "The Warriors", "region": "", "rel": "The Warriors.iso", "meta": {"stem": "The Warriors"}}
+    assert "Warriors, The (USA)" in candidates(the)
